@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Marketplace - Thriftify</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* Modern layout for the marketplace */
+        .marketplace-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 20px;
+        }
+        .filter-bar {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+    </style>
+</head>
+<body>
+
+<div class="navbar">
+    <img src="logo.png" alt="Thriftify Logo" class="nav-logo" onclick="location.href='products.html'">
+    <div class="nav-links" id="navLinks"></div>
+</div>
+
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h2>Available Products</h2>
+        <span id="userGreeting" style="font-weight: bold; color: var(--primary);"></span>
+    </div>
+
+    <div class="filter-bar">
+        <input type="text" id="searchInput" placeholder="Search products..." onkeyup="filterProducts()" style="flex: 2;">
+        <select id="categoryFilter" onchange="filterProducts()" style="flex: 1;">
+            <option value="all">All Categories</option>
+            <option value="shirt">Shirts</option>
+            <option value="jacket">Jackets</option>
+            <option value="shoes">Shoes</option>
+            <option value="pants">Pants</option>
+        </select>
+    </div>
+
+    <div id="products" class="marketplace-grid">Loading marketplace...</div>
+</div>
+
+<div class="container">
+    <h3>Recommended For You ✨</h3>
+    <div id="recommendations" class="marketplace-grid">Loading picks...</div>
+</div>
+
+<div class="container">
+    <h3>Thriftify Assistant 🤖</h3>
+    <div id="chat"></div>
+    <div style="display: flex; gap: 10px;">
+        <input id="chatInput" placeholder="Ask about shirts, orders..." onkeypress="if(event.key==='Enter') sendMessage()">
+        <button onclick="sendMessage()" style="width: 100px;">Send</button>
+    </div>
+</div>
+
+<script>
+    // 1. Auth & Session
+    const user = JSON.parse(localStorage.getItem('user'));
+    if (!user) window.location = "login.html";
+    
+    document.getElementById('userGreeting').innerText = `Hello, ${user.name}!`;
+
+    // 2. Navigation Logic
+    const nav = document.getElementById('navLinks');
+    nav.innerHTML = `<button onclick="location.href='products.html'">Browse</button>`;
+    if(user.role === 'seller') nav.innerHTML += `<button onclick="location.href='add-product.html'">Sell Item</button>`;
+    nav.innerHTML += `<button onclick="location.href='orders.html'">My Orders</button>`;
+    nav.innerHTML += `<button onclick="logout()" style="background:#e74c3c">Logout</button>`;
+
+    function logout() { localStorage.removeItem('user'); window.location="login.html"; }
+
+    // 3. Global product data for filtering
+    let allProducts = [];
+
+    // 4. Fetch All Products
+    fetch('http://localhost:3000/products')
+        .then(res => res.json())
+        .then(data => {
+            allProducts = data;
+            renderProducts(allProducts);
+        });
+
+    function renderProducts(items) {
+        const container = document.getElementById('products');
+        container.innerHTML = items.length ? "" : "<p>No items match your search.</p>";
+        items.forEach(p => {
+            
+            // NEW IMAGE LOGIC: Connects to your Multer uploads folder!
+            const imageUrl = (p.image && p.image.startsWith('/uploads')) 
+                ? `http://localhost:3000${p.image}` 
+                : 'https://via.placeholder.com/150';
+
+            container.innerHTML += `
+                <div class="product-card">
+                    <img src="${imageUrl}" style="width:100%; height:200px; object-fit:cover; border-radius:5px; margin-bottom:10px;">
+                    <h3>${p.name}</h3>
+                    <small><b>Cat:</b> ${p.category} | <b>Size:</b> ${p.size}</small><br>
+                    <span class="price-tag">KES ${p.price}</span>
+                    <button onclick="orderProduct(${p.product_id})" ${user.role === 'seller' ? 'disabled title="Sellers cannot buy"' : ''}>
+                        ${user.role === 'seller' ? 'Market View' : 'Buy Now'}
+                    </button>
+                </div>`;
+        });
+    }
+
+    // 5. Search & Filter Logic
+    function filterProducts() {
+        const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+        const categoryTerm = document.getElementById('categoryFilter').value;
+
+        const filtered = allProducts.filter(p => {
+            const matchesSearch = p.name.toLowerCase().includes(searchTerm);
+            const matchesCategory = categoryTerm === 'all' || p.category.toLowerCase().includes(categoryTerm);
+            return matchesSearch && matchesCategory;
+        });
+
+        renderProducts(filtered);
+    }
+
+    // 6. Ordering Logic
+    function orderProduct(id) {
+        if(confirm("Confirm order for this item? Payment is Pay on Delivery.")) {
+            fetch('http://localhost:3000/orders', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ buyer_id: user.user_id, product_id: id })
+            }).then(res => res.json()).then(d => { 
+                alert(d.message); 
+                location.reload(); 
+            });
+        }
+    }
+
+    // 7. Recommendations
+    fetch(`http://localhost:3000/recommendations/${user.user_id}`)
+        .then(res => res.json())
+        .then(data => {
+            const recContainer = document.getElementById('recommendations');
+            recContainer.innerHTML = data.length ? "" : "<p style='color:#666'>Buy your first item to see personalized picks!</p>";
+            data.forEach(p => {
+                recContainer.innerHTML += `
+                    <div class="product-card" style="border: 1px dashed var(--primary)">
+                        <h4>${p.name}</h4>
+                        <span class="price-tag" style="font-size:0.9rem">KES ${p.price}</span>
+                        <button onclick="orderProduct(${p.product_id})" style="padding:5px; font-size:0.8rem">View</button>
+                    </div>`;
+            });
+        });
+
+    // 8. Context-Aware Chatbot Logic
+    function sendMessage() {
+        const input = document.getElementById('chatInput');
+        const chat = document.getElementById('chat');
+        if(!input.value) return;
+
+        const messageText = input.value;
+        
+        // Add user message to chat window
+        chat.innerHTML += `<p><b>You:</b> ${messageText}</p>`;
+        
+        // Add a temporary "typing..." indicator
+        const typingId = 'typing-' + Date.now();
+        chat.innerHTML += `<p id="${typingId}" style="color: var(--text-muted); font-style: italic; background: transparent; box-shadow: none;">Bot is typing...</p>`;
+        chat.scrollTop = chat.scrollHeight; // Scroll to bottom
+
+        input.value = ""; // Clear input box
+
+        // Send the message PLUS the user's context to the server
+        fetch('http://localhost:3000/chatbot', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ 
+                message: messageText,
+                userId: user.user_id, // Context: Who is this?
+                role: user.role,      // Context: Are they buying or selling?
+                userName: user.name   // Context: What is their name?
+            })
+        })
+        .then(res => res.json())
+        .then(data => {
+            // Remove the typing indicator and show the real answer
+            document.getElementById(typingId).remove(); 
+            chat.innerHTML += `<p style="color: var(--primary)"><b>Bot:</b> ${data.reply}</p>`;
+            chat.scrollTop = chat.scrollHeight;
+        })
+        .catch(err => {
+            document.getElementById(typingId).innerText = "Error connecting to assistant.";
+        });
+    }
+</script>
+
+</body>
+</html>

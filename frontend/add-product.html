@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Sell Item - Thriftify</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="navbar">
+    <img src="logo.png" alt="Thriftify Logo" class="nav-logo" onclick="location.href='products.html'">
+    <div class="nav-links" id="navLinks">
+        </div>
+</div>
+
+<div class="container" style="max-width: 500px;">
+    <h2>List a New Item</h2>
+    <p style="color: #666; margin-bottom: 20px;">Fill in the details below to put your item up for sale.</p>
+
+    <label>Product Name</label>
+    <input id="pName" placeholder="e.g. Vintage Denim Jacket">
+
+    <label>Category</label>
+    <select id="pCategory">
+        <option value="shirt">Shirt</option>
+        <option value="jacket">Jacket</option>
+        <option value="shoes">Shoes</option>
+        <option value="pants">Pants</option>
+        <option value="dress">Dress</option>
+    </select>
+
+    <label>Size</label>
+    <input id="pSize" placeholder="e.g. Medium, EU 42, UK 10">
+
+    <label>Price (KES)</label>
+    <input id="pPrice" type="number" placeholder="Enter amount">
+
+    <label>Product Image</label>
+    <input type="file" id="pImage" accept="image/*">
+
+    <label>Condition</label>
+    <select id="pCondition">
+        <option value="New">Brand New</option>
+        <option value="Like New">Like New / Slightly Used</option>
+        <option value="Good">Good Condition</option>
+        <option value="Fair">Fair / Well Worn</option>
+    </select>
+
+    <button onclick="addProduct()" style="width: 100%; margin-top: 20px; background: var(--secondary);">List Product Now</button>
+    <button onclick="location.href='products.html'" style="width: 100%; margin-top: 10px; background: #ccc; color: #333;">Cancel</button>
+</div>
+
+<script>
+    const user = JSON.parse(localStorage.getItem('user'));
+    if (!user || user.role !== "seller") {
+        alert("Access Denied: Only Sellers can access this page.");
+        window.location = "products.html";
+    }
+
+    const nav = document.getElementById('navLinks');
+    nav.innerHTML = `
+        <button onclick="location.href='products.html'">Browse</button>
+        <button onclick="location.href='orders.html'">My Sales</button>
+        <button onclick="logout()" style="background:#e74c3c">Logout</button>
+    `;
+
+    function logout() { 
+        localStorage.removeItem('user'); 
+        window.location = "login.html"; 
+    }
+
+    function addProduct() {
+        const name = document.getElementById('pName').value;
+        const category = document.getElementById('pCategory').value;
+        const size = document.getElementById('pSize').value;
+        const price = document.getElementById('pPrice').value;
+        const condition = document.getElementById('pCondition').value;
+        const imageFile = document.getElementById('pImage').files[0]; // Get the actual file
+
+        if (!name || !price || !size) {
+            alert("Please fill in all required fields.");
+            return;
+        }
+
+        // Must use FormData for files!
+        const formData = new FormData();
+        formData.append('seller_id', user.user_id);
+        formData.append('name', name);
+        formData.append('category', category);
+        formData.append('size', size);
+        formData.append('price', price);
+        formData.append('product_condition', condition);
+        
+        if (imageFile) {
+            formData.append('image', imageFile);
+        }
+
+        fetch('http://localhost:3000/products', {
+            method: 'POST',
+            body: formData // No Content-Type header needed for FormData
+        })
+        .then(res => res.json())
+        .then(resData => {
+            alert(resData.message);
+            window.location = "products.html"; 
+        })
+        .catch(err => {
+            console.error(err);
+            alert("Error: Could not list product.");
+        });
+    }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Login - Thriftify</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="navbar">
+    <img src="logo.png" alt="Thriftify Logo" class="nav-logo" onclick="location.href='products.html'">
+    <div class="nav-links">
+        <button onclick="location.href='register.html'">Register</button>
+    </div>
+</div>
+
+<div class="container" style="max-width: 400px; text-align: center;">
+    <h2>Welcome Back</h2>
+    <p>Login to start thrifting</p>
+    
+    <input id="email" type="email" placeholder="Email Address">
+    <input id="password" type="password" placeholder="Password">
+
+    <button onclick="login()" style="width: 100%; margin-top: 10px;">Login</button>
+    
+    <p style="margin-top: 15px; font-size: 0.9rem;">
+        Don't have an account? <a href="register.html" style="color: var(--primary);">Register here</a>
+    </p>
+</div>
+
+<script>
+    // Check if already logged in
+    const existingUser = localStorage.getItem('user');
+    if (existingUser) {
+        window.location = 'products.html';
+    }
+
+    function login() {
+        const emailVal = document.getElementById('email').value;
+        const passVal = document.getElementById('password').value;
+
+        if (!emailVal || !passVal) {
+            alert("Please enter both email and password");
+            return;
+        }
+
+        fetch('http://localhost:3000/login', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                email: emailVal,
+                password: passVal
+            })
+        })
+        .then(res => {
+            if (res.status === 401) {
+                throw new Error("Invalid email or password");
+            }
+            if (!res.ok) {
+                throw new Error("Server error. Please try again later.");
+            }
+            return res.json();
+        })
+        .then(data => {
+            if (data.user) {
+                localStorage.setItem('user', JSON.stringify(data.user));
+                alert("Login successful! Welcome " + data.user.name);
+                window.location = 'products.html';
+            } else {
+                alert(data.message);
+            }
+        })
+        .catch(err => {
+            alert(err.message);
+        });
+    }
+</script>
+
+</body>
+</html>

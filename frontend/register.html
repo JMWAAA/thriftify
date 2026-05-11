@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Register - Thriftify</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="navbar">
+    <img src="logo.png" alt="Thriftify Logo" class="nav-logo" onclick="location.href='products.html'">
+    <div class="nav-links">
+        <button onclick="location.href='login.html'">Back to Login</button>
+    </div>
+</div>
+
+<div class="container" style="max-width: 450px;">
+    <h2 style="text-align: center;">Create Account</h2>
+    <p style="text-align: center; color: #666;">Join the Thriftify marketplace</p>
+
+    <label>Full Name</label>
+    <input id="name" placeholder="Enter your name">
+
+    <label>Email Address</label>
+    <input id="email" type="email" placeholder="email@example.com">
+
+    <label>Account Type</label>
+    <select id="role">
+        <option value="buyer">Buyer (I want to shop)</option>
+        <option value="seller">Seller (I want to sell clothes)</option>
+    </select>
+
+    <label>Password</label>
+    <input id="password" type="password" placeholder="Create password">
+
+    <label>Confirm Password</label>
+    <input id="confirmPassword" type="password" placeholder="Repeat password">
+
+    <button onclick="register()" style="width: 100%; margin-top: 15px;">Create Account</button>
+    
+    <p style="text-align: center; margin-top: 15px; font-size: 0.9rem;">
+        Already have an account? <a href="login.html" style="color: var(--primary);">Login here</a>
+    </p>
+</div>
+
+<script>
+function register() {
+    const name = document.getElementById('name').value;
+    const email = document.getElementById('email').value;
+    const password = document.getElementById('password').value;
+    const confirmPassword = document.getElementById('confirmPassword').value;
+    const role = document.getElementById('role').value;
+
+    if (!name || !email || !password || !role) {
+        alert("Please fill all required fields");
+        return;
+    }
+
+    if (password !== confirmPassword) {
+        alert("Passwords do not match!");
+        return;
+    }
+
+    if (password.length < 4) {
+        alert("Password is too short (min 4 characters)");
+        return;
+    }
+
+    fetch('http://localhost:3000/register', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            name: name,
+            email: email,
+            password: password,
+            role: role
+        })
+    })
+    .then(res => {
+        return res.json().then(data => {
+            if (res.ok) {
+                alert("Success! " + data.message);
+                window.location = "login.html";
+            } else {
+                alert("Error: " + data.message);
+            }
+        });
+    })
+    .catch(err => {
+        console.error(err);
+        alert("Could not connect to the server. Is it running?");
+    });
+}
+</script>
+
+</body>
+</html>
